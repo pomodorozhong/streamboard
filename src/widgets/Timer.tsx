@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { enterToBlur } from '../enterToBlur.ts'
 import { displayMs, formatMs, isFinished, type Action, type TimerWidget } from '../../shared/state.ts'
 import { useNow } from '../useBoard.ts'
 
@@ -86,7 +87,7 @@ export function Timer({ widget: t, mirror, clockOffset, send }: Props) {
             }}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={commitDraft}
-            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            onKeyDown={enterToBlur}
           />
         )}
       </div>

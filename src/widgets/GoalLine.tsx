@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { enterToBlur } from '../enterToBlur.ts'
 import type { Action, TextSize, TextWidget } from '../../shared/state.ts'
 
 type Props = {
@@ -44,7 +45,7 @@ export function GoalLine({ widget: w, mirror, send }: Props) {
         onFocus={() => setDraft(w.text)}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commit}
-        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        onKeyDown={enterToBlur}
       />
       <div className="flex justify-center">
         <div className="flex rounded-xl bg-neutral-800 p-1 text-sm">
