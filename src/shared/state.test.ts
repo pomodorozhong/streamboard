@@ -7,7 +7,7 @@ import {
   reduce,
   type State,
   type TimerWidget,
-} from '../shared/state.ts'
+} from './state.ts'
 
 const timer = (s: State) => s.widgets.find((w) => w.kind === 'timer') as TimerWidget
 const ID = 'timer-1'

@@ -44,7 +44,7 @@ This runs the server with `--watch` and the Vite dev server on port 5173, which 
 
 ## How it works
 
-- `shared/state.ts` has the state, the actions, and the reducer that applies them. Both the server and the page use it.
-- `server/index.ts` serves the built page plus `GET /api/state`, `GET /api/events` (Server-Sent Events with the full state on every change), and `POST /api/action`.
+- `src/shared/state.ts` has the state, the actions, and the reducer that applies them. Both the server and the page use it.
+- `src/server/index.ts` serves the built page plus `GET /api/state`, `GET /api/events` (Server-Sent Events with the full state on every change), and `POST /api/action`.
 - A timer is stored as when it started and how much time had already passed, not as a ticking number, so each screen works out the time from its own clock (corrected by the server's clock) and nothing is sent every second.
-- To add a new widget kind, add it to `Widget` and `newWidget` in `shared/state.ts`, its actions to the reducer, and a component in `src/widgets/`.
+- To add a new widget kind, add it to `Widget` and `newWidget` in `src/shared/state.ts`, its actions to the reducer, and a component in `src/client/widgets/`.

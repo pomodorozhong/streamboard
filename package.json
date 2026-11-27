@@ -5,10 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n server,web -c blue,green \"npm:dev:server\" \"npm:dev:web\"",
-    "dev:server": "node --watch server/index.ts",
+    "dev:server": "node --watch src/server/index.ts",
     "dev:web": "vite",
     "build": "tsc -b && vite build",
-    "start": "node server/index.ts",
+    "start": "node src/server/index.ts",
     "test": "vitest run",
     "lint": "oxlint",
     "check": "tsc -b && oxlint && vitest run"

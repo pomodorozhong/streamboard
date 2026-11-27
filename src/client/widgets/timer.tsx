@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { enterToBlur } from '../enterToBlur.ts'
+import { enterToBlur } from '../enter-to-blur.ts'
 import { displayMs, formatMs, isFinished, type Action, type TimerWidget } from '../../shared/state.ts'
-import { useNow } from '../useBoard.ts'
+import { useNow } from '../use-board.ts'
 
 type Props = {
   widget: TimerWidget

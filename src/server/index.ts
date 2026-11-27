@@ -9,7 +9,7 @@ import { extname, join, normalize, resolve } from 'node:path'
 import { parseAction, type State } from '../shared/state.ts'
 import { Store } from './store.ts'
 
-const root = resolve(import.meta.dirname, '..')
+const root = resolve(import.meta.dirname, '../..')
 const distDir = join(root, 'dist')
 const port = Number(process.env.PORT ?? 4321)
 const host = process.env.HOST ?? '0.0.0.0'

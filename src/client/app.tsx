@@ -1,8 +1,8 @@
 import type { Action, Widget, WidgetKind } from '../shared/state.ts'
 import { mirror } from './mode.ts'
-import { useBoard } from './useBoard.ts'
-import { GoalLine } from './widgets/GoalLine.tsx'
-import { Timer } from './widgets/Timer.tsx'
+import { useBoard } from './use-board.ts'
+import { GoalLine } from './widgets/goal-line.tsx'
+import { Timer } from './widgets/timer.tsx'
 
 function WidgetView({ widget, clockOffset, send }: { widget: Widget; clockOffset: number; send: (a: Action) => void }) {
   return widget.kind === 'timer' ? (

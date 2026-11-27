@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { enterToBlur } from '../enterToBlur.ts'
+import { enterToBlur } from '../enter-to-blur.ts'
 import type { Action, TextSize, TextWidget } from '../../shared/state.ts'
 
 type Props = {
