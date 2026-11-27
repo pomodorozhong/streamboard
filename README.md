@@ -1,0 +1,50 @@
+# streamboard
+
+A small web board for streaming. You run it from your phone or browser, and OBS shows the same board through a Browser Source. The board is a list of widgets you can add, remove, and reorder; today there are two kinds:
+
+- **Timer**: a big countdown or stopwatch with Start/Pause, Reset, and a length field (type `25`, `25:00`, or `1:30:00`).
+- **Text line**: one line of text, such as your goal, in three sizes.
+
+The state lives in a small Node server, not in the page, so every open copy (your phone, your browser, OBS) shows the same thing and it survives restarts.
+
+## Run it
+
+Needs Node 23.6 or later (the server runs TypeScript directly).
+
+```bash
+npm install
+```
+
+```bash
+npm run build
+```
+
+```bash
+npm start
+```
+
+Then open:
+
+- `http://localhost:4321/` to control the board. From a phone on the same Wi-Fi, use your Mac's local address instead of `localhost`, like `http://192.168.1.20:4321/`.
+- `http://localhost:4321/?mirror` for display only.
+
+Set `PORT`, `HOST`, or `STATE_FILE` to change the port, the address it listens on (default `0.0.0.0`, so other devices on your network can reach it), or where state is saved (default `data/state.json`).
+
+## OBS
+
+Add a **Browser** source with URL `http://localhost:4321/?mirror` and the width and height you want (for example 1080 × 1920 for portrait). The mirror page has a transparent background and draws only the widgets, scaled to the source size. It reconnects on its own if the server restarts.
+
+## Develop
+
+```bash
+npm run dev
+```
+
+This runs the server with `--watch` and the Vite dev server on port 5173, which forwards `/api` to the server. `npm run check` runs the type check, lint, and tests.
+
+## How it works
+
+- `shared/state.ts` has the state, the actions, and the reducer that applies them. Both the server and the page use it.
+- `server/index.ts` serves the built page plus `GET /api/state`, `GET /api/events` (Server-Sent Events with the full state on every change), and `POST /api/action`.
+- A timer is stored as when it started and how much time had already passed, not as a ticking number, so each screen works out the time from its own clock (corrected by the server's clock) and nothing is sent every second.
+- To add a new widget kind, add it to `Widget` and `newWidget` in `shared/state.ts`, its actions to the reducer, and a component in `src/widgets/`.

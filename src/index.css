@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+html {
+  background: #0a0a0a;
+  color-scheme: dark;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* OBS composites the page over the scene, so the mirror view draws no background.
+   A soft shadow keeps white text readable over bright footage. */
+html.mirror {
+  background: transparent;
+}
+html.mirror body {
+  overflow: hidden;
+  text-shadow: 0 0.04em 0.12em rgb(0 0 0 / 0.6);
+}
