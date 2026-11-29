@@ -22,8 +22,22 @@ export type TextWidget = {
   size: TextSize
 }
 
-export type Widget = TimerWidget | TextWidget
+/** A counter, such as deaths or wins, with an optional denominator (goal) shown as "count / goal". */
+export type TallyWidget = {
+  id: string
+  kind: 'tally'
+  label: string
+  count: number
+  goal: number | null
+  /** How much the + and − buttons change the count. */
+  step: number
+}
+
+export type Widget = TimerWidget | TextWidget | TallyWidget
 export type WidgetKind = Widget['kind']
+
+export const WIDGET_KINDS: readonly WidgetKind[] = ['timer', 'text', 'tally']
+export const MAX_TALLY = 999_999
 
 export type State = { widgets: Widget[] }
 
@@ -35,6 +49,11 @@ export type Action =
   | { type: 'timer.setMode'; id: string; mode: TimerMode }
   | { type: 'text.set'; id: string; text: string }
   | { type: 'text.setSize'; id: string; size: TextSize }
+  | { type: 'tally.add'; id: string; by: number }
+  | { type: 'tally.set'; id: string; count: number }
+  | { type: 'tally.setLabel'; id: string; label: string }
+  | { type: 'tally.setGoal'; id: string; goal: number | null }
+  | { type: 'tally.setStep'; id: string; step: number }
   | { type: 'widget.add'; kind: WidgetKind; id: string }
   | { type: 'widget.remove'; id: string }
   | { type: 'widget.move'; id: string; by: -1 | 1 }
@@ -53,7 +72,13 @@ export function newWidget(kind: WidgetKind, id: string): Widget {
       elapsedMs: 0,
     }
   }
+  if (kind === 'tally') return { id, kind: 'tally', label: 'Count', count: 0, goal: null, step: 1 }
   return { id, kind: 'text', text: 'Goal: ', size: 'md' }
+}
+
+/** Keeps a tally a whole number from 0 to MAX_TALLY. */
+function clampTally(n: number): number {
+  return Math.min(MAX_TALLY, Math.max(0, Math.round(n)))
 }
 
 export function initialState(): State {
@@ -143,6 +168,24 @@ export function reduce(state: State, action: Action, now: number): State {
       return updateWidget(state, action.id, 'text', (w) => ({ ...w, text: action.text.slice(0, 500) }))
     case 'text.setSize':
       return updateWidget(state, action.id, 'text', (w) => ({ ...w, size: action.size }))
+    case 'tally.add':
+      if (!Number.isFinite(action.by)) return state
+      return updateWidget(state, action.id, 'tally', (w) => ({ ...w, count: clampTally(w.count + action.by) }))
+    case 'tally.set':
+      if (!Number.isFinite(action.count)) return state
+      return updateWidget(state, action.id, 'tally', (w) => ({ ...w, count: clampTally(action.count) }))
+    case 'tally.setLabel':
+      return updateWidget(state, action.id, 'tally', (w) => ({ ...w, label: action.label.slice(0, 100) }))
+    case 'tally.setGoal': {
+      const goal = action.goal === null ? null : Math.round(action.goal)
+      if (goal !== null && (!Number.isFinite(goal) || goal <= 0 || goal > MAX_TALLY)) return state
+      return updateWidget(state, action.id, 'tally', (w) => ({ ...w, goal }))
+    }
+    case 'tally.setStep': {
+      const step = Math.round(action.step)
+      if (!Number.isFinite(step) || step <= 0 || step > MAX_TALLY) return state
+      return updateWidget(state, action.id, 'tally', (w) => ({ ...w, step }))
+    }
     case 'widget.add':
       if (state.widgets.some((w) => w.id === action.id)) return state
       return { widgets: [...state.widgets, newWidget(action.kind, action.id)] }
@@ -161,8 +204,11 @@ export function reduce(state: State, action: Action, now: number): State {
 
 const ACTION_TYPES = new Set<string>([
   'timer.start', 'timer.pause', 'timer.reset', 'timer.setDuration', 'timer.setMode',
-  'text.set', 'text.setSize', 'widget.add', 'widget.remove', 'widget.move',
+  'text.set', 'text.setSize', 'tally.add', 'tally.set', 'tally.setLabel', 'tally.setGoal',
+  'tally.setStep', 'widget.add', 'widget.remove', 'widget.move',
 ])
+
+const isKind = (k: unknown): k is WidgetKind => WIDGET_KINDS.includes(k as WidgetKind)
 
 /** Checks the shape of an action that came over the network. */
 export function parseAction(value: unknown): Action | null {
@@ -178,8 +224,18 @@ export function parseAction(value: unknown): Action | null {
       return typeof a.text === 'string' ? (a as Action) : null
     case 'text.setSize':
       return a.size === 'sm' || a.size === 'md' || a.size === 'lg' ? (a as Action) : null
+    case 'tally.add':
+      return typeof a.by === 'number' ? (a as Action) : null
+    case 'tally.set':
+      return typeof a.count === 'number' ? (a as Action) : null
+    case 'tally.setLabel':
+      return typeof a.label === 'string' ? (a as Action) : null
+    case 'tally.setGoal':
+      return a.goal === null || typeof a.goal === 'number' ? (a as Action) : null
+    case 'tally.setStep':
+      return typeof a.step === 'number' ? (a as Action) : null
     case 'widget.add':
-      return a.kind === 'timer' || a.kind === 'text' ? (a as Action) : null
+      return isKind(a.kind) ? (a as Action) : null
     case 'widget.move':
       return a.by === 1 || a.by === -1 ? (a as Action) : null
     default:
@@ -196,7 +252,7 @@ export function isState(value: unknown): value is State {
     widgets.every(
       (w) =>
         typeof w === 'object' && w !== null && typeof w.id === 'string' &&
-        (w.kind === 'timer' || w.kind === 'text'),
+        isKind(w.kind),
     )
   )
 }

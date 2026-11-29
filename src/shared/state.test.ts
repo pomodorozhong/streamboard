@@ -3,6 +3,8 @@ import {
   displayMs,
   formatMs,
   initialState,
+  MAX_TALLY,
+  type TallyWidget,
   parseAction,
   reduce,
   type State,
@@ -70,6 +72,45 @@ describe('widgets', () => {
   it('sets text', () => {
     const s = reduce(initialState(), { type: 'text.set', id: 'goal-1', text: 'Finish chapter 3' }, 0)
     expect(s.widgets[1]).toMatchObject({ text: 'Finish chapter 3' })
+  })
+})
+
+describe('tally', () => {
+  const add = () => reduce(initialState(), { type: 'widget.add', kind: 'tally', id: 't' }, 0)
+  const tally = (s: State) => s.widgets.find((w) => w.id === 't') as TallyWidget
+
+  it('counts up and down but never below zero', () => {
+    let s = add()
+    expect(tally(s)).toMatchObject({ count: 0, goal: null })
+    s = reduce(s, { type: 'tally.add', id: 't', by: 1 }, 0)
+    s = reduce(s, { type: 'tally.add', id: 't', by: 1 }, 0)
+    expect(tally(s).count).toBe(2)
+    s = reduce(s, { type: 'tally.add', id: 't', by: -5 }, 0)
+    expect(tally(s).count).toBe(0)
+    s = reduce(s, { type: 'tally.set', id: 't', count: 2e9 }, 0)
+    expect(tally(s).count).toBe(MAX_TALLY)
+  })
+
+  it('sets and clears a goal, and rejects bad ones', () => {
+    let s = reduce(add(), { type: 'tally.setGoal', id: 't', goal: 10 }, 0)
+    expect(tally(s).goal).toBe(10)
+    expect(reduce(s, { type: 'tally.setGoal', id: 't', goal: -1 }, 0)).toBe(s)
+    expect(reduce(s, { type: 'tally.add', id: 't', by: NaN }, 0)).toBe(s)
+    s = reduce(s, { type: 'tally.setGoal', id: 't', goal: null }, 0)
+    expect(tally(s).goal).toBeNull()
+  })
+
+  it('uses a custom step, and rejects bad ones', () => {
+    let s = reduce(add(), { type: 'tally.setStep', id: 't', step: 5 }, 0)
+    expect(tally(s).step).toBe(5)
+    expect(reduce(s, { type: 'tally.setStep', id: 't', step: 0 }, 0)).toBe(s)
+    expect(reduce(s, { type: 'tally.setStep', id: 't', step: NaN }, 0)).toBe(s)
+  })
+
+  it('parses tally actions', () => {
+    expect(parseAction({ type: 'widget.add', kind: 'tally', id: 'a' })).not.toBeNull()
+    expect(parseAction({ type: 'tally.add', id: 'a', by: '1' })).toBeNull()
+    expect(parseAction({ type: 'tally.setGoal', id: 'a', goal: null })).not.toBeNull()
   })
 })
 
