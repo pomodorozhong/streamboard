@@ -25,11 +25,19 @@ export function Timer({ widget: t, mirror, clockOffset, send }: Props) {
   const text = formatMs(displayMs(t, now), t.mode === 'countdown')
   const [draft, setDraft] = useState<string | null>(null)
 
+  // Monospace digits are about 0.6em wide. "25:00" keeps the full size; longer text such as
+  // "-12:34" or "1:00:00" shrinks to stay on one line.
+  const perChar = (text.length * 0.6).toFixed(2)
+  const fontSize = mirror
+    ? `min(28vw, 40vh, calc(94vw / ${perChar}))`
+    : `min(26vw, 9rem, calc((100vw - 4rem) / ${perChar}))`
+
   const display = (
     <div
-      className={`font-mono font-bold leading-none tabular-nums tracking-tight transition-colors ${
+      className={`whitespace-nowrap font-mono font-bold leading-none tabular-nums tracking-tight transition-colors ${
         finished ? 'text-rose-400 animate-pulse' : 'text-white'
-      } ${mirror ? 'text-[length:min(28vw,40vh)]' : 'text-[length:min(26vw,9rem)]'}`}
+      }`}
+      style={{ fontSize }}
     >
       {text}
     </div>
@@ -56,7 +64,7 @@ export function Timer({ widget: t, mirror, clockOffset, send }: Props) {
           className={`${btn} ${t.running ? 'bg-amber-500 text-black' : 'bg-emerald-500 text-black'}`}
           onClick={() => send({ type: t.running ? 'timer.pause' : 'timer.start', id: t.id })}
         >
-          {t.running ? 'Pause' : finished ? 'Restart' : 'Start'}
+          {t.running ? 'Pause' : finished && !t.overtime ? 'Restart' : 'Start'}
         </button>
         <button className={`${btn} bg-neutral-800 text-white`} onClick={() => send({ type: 'timer.reset', id: t.id })}>
           Reset
@@ -91,6 +99,23 @@ export function Timer({ widget: t, mirror, clockOffset, send }: Props) {
           />
         )}
       </div>
+
+      {t.mode === 'countdown' && (
+        <label className="flex w-full cursor-pointer items-center justify-between gap-3 px-1 text-sm text-neutral-300">
+          Keep counting past 0
+          <input
+            type="checkbox"
+            role="switch"
+            className="peer sr-only"
+            checked={t.overtime === true}
+            onChange={(e) => send({ type: 'timer.setOvertime', id: t.id, overtime: e.target.checked })}
+          />
+          <span
+            aria-hidden
+            className="relative h-7 w-12 shrink-0 rounded-full bg-neutral-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-300 after:absolute after:left-1 after:top-1 after:size-5 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-5"
+          />
+        </label>
+      )}
     </div>
   )
 }
