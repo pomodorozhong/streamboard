@@ -31,6 +31,22 @@ Then open:
 
 Set `PORT`, `HOST`, or `STATE_FILE` to change the port, the address it listens on (default `0.0.0.0`, so other devices on your network can reach it), or where state is saved (default `data/state.json`).
 
+### Rust server (uses less memory)
+
+`server-rs/` has the same server written in Rust. It serves the same page and API and reads and writes the same `data/state.json`, so you can switch between the two at any time. It uses about 2 MB of memory, against about 46–80 MB for Node. Build it once with [Rust](https://rustup.rs) installed, after `npm run build`:
+
+```bash
+cargo build --release --manifest-path server-rs/Cargo.toml
+```
+
+Then start the binary directly (not through `npm`, which keeps an extra process of about 25 MB running):
+
+```bash
+server-rs/target/release/streamboard
+```
+
+The same `PORT`, `HOST`, and `STATE_FILE` settings apply. The binary finds `dist/` and `data/` from where it was built, so build it inside this checkout.
+
 ## OBS
 
 Add a **Browser** source with URL `http://localhost:4321/?mirror` and the width and height you want (for example 1080 × 1920 for portrait). The mirror page has a transparent background and draws only the widgets, scaled to the source size. It reconnects on its own if the server restarts.
@@ -48,4 +64,4 @@ This runs the server with `--watch` and the Vite dev server on port 5173, which 
 - `src/shared/state.ts` has the state, the actions, and the reducer that applies them. Both the server and the page use it.
 - `src/server/index.ts` serves the built page plus `GET /api/state`, `GET /api/events` (Server-Sent Events with the full state on every change), and `POST /api/action`.
 - A timer is stored as when it started and how much time had already passed, not as a ticking number, so each screen works out the time from its own clock (corrected by the server's clock) and nothing is sent every second.
-- To add a new widget kind, add it to `Widget` and `newWidget` in `src/shared/state.ts`, its actions to the reducer, and a component in `src/client/widgets/`.
+- To add a new widget kind, add it to `Widget` and `newWidget` in `src/shared/state.ts`, its actions to the reducer, and a component in `src/client/widgets/`. Make the same change in `server-rs/src/state.rs`, which is a port of that file for the Rust server, and run `cargo test --manifest-path server-rs/Cargo.toml`.

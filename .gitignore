@@ -25,3 +25,6 @@ dist-ssr
 
 # Board state written by the server
 data/
+
+# Rust build output
+server-rs/target
