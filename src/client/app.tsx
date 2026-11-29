@@ -2,14 +2,18 @@ import type { Action, Widget, WidgetKind } from '../shared/state.ts'
 import { mirror } from './mode.ts'
 import { useBoard } from './use-board.ts'
 import { GoalLine } from './widgets/goal-line.tsx'
+import { Tally } from './widgets/tally.tsx'
 import { Timer } from './widgets/timer.tsx'
 
 function WidgetView({ widget, clockOffset, send }: { widget: Widget; clockOffset: number; send: (a: Action) => void }) {
-  return widget.kind === 'timer' ? (
-    <Timer widget={widget} mirror={mirror} clockOffset={clockOffset} send={send} />
-  ) : (
-    <GoalLine widget={widget} mirror={mirror} send={send} />
-  )
+  switch (widget.kind) {
+    case 'timer':
+      return <Timer widget={widget} mirror={mirror} clockOffset={clockOffset} send={send} />
+    case 'text':
+      return <GoalLine widget={widget} mirror={mirror} send={send} />
+    case 'tally':
+      return <Tally widget={widget} mirror={mirror} send={send} />
+  }
 }
 
 export default function App() {
@@ -68,12 +72,15 @@ export default function App() {
       ))}
 
       {state && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-3">
           <button className="rounded-2xl border border-dashed border-neutral-700 py-3 text-neutral-400" onClick={() => add('timer')}>
             + Timer
           </button>
           <button className="rounded-2xl border border-dashed border-neutral-700 py-3 text-neutral-400" onClick={() => add('text')}>
             + Text line
+          </button>
+          <button className="rounded-2xl border border-dashed border-neutral-700 py-3 text-neutral-400" onClick={() => add('tally')}>
+            + Tally
           </button>
         </div>
       )}

@@ -1,9 +1,10 @@
 # streamboard
 
-A small web board for streaming. You run it from your phone or browser, and OBS shows the same board through a Browser Source. The board is a list of widgets you can add, remove, and reorder; today there are two kinds:
+A small web board for streaming. You run it from your phone or browser, and OBS shows the same board through a Browser Source. The board is a list of widgets you can add, remove, and reorder; today there are three kinds:
 
 - **Timer**: a big countdown or stopwatch with Start/Pause, Reset, and a length field (type `25`, `25:00`, or `1:30:00`).
 - **Text line**: one line of text, such as your goal, in three sizes.
+- **Tally**: a labeled counter (deaths, wins, pages) with + and − buttons that move by a step you choose (1 by default), and an optional "out of" number, shown as `3 / 10` and turning green once reached.
 
 The state lives in a small Node server, not in the page, so every open copy (your phone, your browser, OBS) shows the same thing and it survives restarts.
 
