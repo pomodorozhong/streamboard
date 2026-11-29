@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "streamboard", "runtimeExecutable": "npm", "runtimeArgs": ["start"], "port": 4321 },
-    { "name": "streamboard-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 }
+    { "name": "streamboard-dev", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
+    { "name": "streamboard-rs", "runtimeExecutable": "server-rs/target/release/streamboard", "runtimeArgs": [], "port": 4321 }
   ]
 }
