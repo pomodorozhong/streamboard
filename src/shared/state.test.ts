@@ -3,6 +3,7 @@ import {
   displayMs,
   formatMs,
   initialState,
+  isFinished,
   MAX_TALLY,
   type TallyWidget,
   parseAction,
@@ -54,6 +55,47 @@ describe('timer', () => {
     const s = initialState()
     expect(reduce(s, { type: 'timer.setDuration', id: ID, durationMs: 0 }, 0)).toBe(s)
     expect(reduce(s, { type: 'timer.setDuration', id: ID, durationMs: NaN }, 0)).toBe(s)
+  })
+})
+
+describe('countdown overtime', () => {
+  const overtime = () => {
+    let s = reduce(initialState(), { type: 'timer.setDuration', id: ID, durationMs: 10_000 }, 0)
+    return reduce(s, { type: 'timer.setOvertime', id: ID, overtime: true }, 0)
+  }
+
+  it('is off by default and for boards saved before it existed', () => {
+    expect(timer(initialState()).overtime).toBe(false)
+    const { overtime: _, ...old } = timer(initialState())
+    expect(displayMs({ ...old, durationMs: 10_000, elapsedMs: 15_000 }, 0)).toBe(0)
+  })
+
+  it('keeps running past 0 and shows the overtime as negative', () => {
+    let s = reduce(overtime(), { type: 'timer.start', id: ID }, 0)
+    expect(displayMs(timer(s), 83_000)).toBe(-73_000)
+    expect(isFinished(timer(s), 83_000)).toBe(true)
+    expect(formatMs(displayMs(timer(s), 83_000), true)).toBe('-1:13')
+  })
+
+  it('keeps the overtime when paused, and resumes instead of starting over', () => {
+    let s = reduce(overtime(), { type: 'timer.start', id: ID }, 0)
+    s = reduce(s, { type: 'timer.pause', id: ID }, 15_000)
+    expect(timer(s).elapsedMs).toBe(15_000)
+    s = reduce(s, { type: 'timer.start', id: ID }, 20_000)
+    expect(displayMs(timer(s), 22_000)).toBe(-7_000)
+  })
+
+  it('stops at 0 again once turned off', () => {
+    let s = reduce(overtime(), { type: 'timer.start', id: ID }, 0)
+    s = reduce(s, { type: 'timer.setOvertime', id: ID, overtime: false }, 12_000)
+    expect(displayMs(timer(s), 15_000)).toBe(0)
+    s = reduce(s, { type: 'timer.pause', id: ID }, 15_000)
+    expect(timer(s).elapsedMs).toBe(10_000)
+  })
+
+  it('parses the action', () => {
+    expect(parseAction({ type: 'timer.setOvertime', id: 'a', overtime: true })).not.toBeNull()
+    expect(parseAction({ type: 'timer.setOvertime', id: 'a', overtime: 'yes' })).toBeNull()
   })
 })
 
@@ -120,6 +162,13 @@ describe('formatMs', () => {
     expect(formatMs(59_001, true)).toBe('1:00')
     expect(formatMs(59_999, false)).toBe('0:59')
     expect(formatMs(3_725_000, false)).toBe('1:02:05')
+  })
+
+  it('shows 0:00 for the first second past zero, then a minus sign', () => {
+    expect(formatMs(-500, true)).toBe('0:00')
+    expect(formatMs(-1_000, true)).toBe('-0:01')
+    expect(formatMs(-1_500, true)).toBe('-0:01')
+    expect(formatMs(-3_725_000, true)).toBe('-1:02:05')
   })
 })
 

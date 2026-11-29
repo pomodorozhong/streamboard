@@ -2,7 +2,7 @@
 
 A small web board for streaming. You run it from your phone or browser, and OBS shows the same board through a Browser Source. The board is a list of widgets you can add, remove, and reorder; today there are three kinds:
 
-- **Timer**: a big countdown or stopwatch with Start/Pause, Reset, and a length field (type `25`, `25:00`, or `1:30:00`).
+- **Timer**: a big countdown or stopwatch with Start/Pause, Reset, and a length field (type `25`, `25:00`, or `1:30:00`). A countdown stops at 0:00, or with "Keep counting past 0" on, keeps running and shows how far over it is, such as `-1:23`.
 - **Text line**: one line of text, such as your goal, in three sizes.
 - **Tally**: a labeled counter (deaths, wins, pages) with + and − buttons that move by a step you choose (1 by default), and an optional "out of" number, shown as `3 / 10` and turning green once reached.
 

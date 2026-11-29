@@ -13,6 +13,8 @@ export type TimerWidget = {
   running: boolean
   startedAt: number | null
   elapsedMs: number
+  /** A countdown keeps running past 0 and shows the overtime as negative. Missing in boards saved before it existed. */
+  overtime?: boolean
 }
 
 export type TextWidget = {
@@ -47,6 +49,7 @@ export type Action =
   | { type: 'timer.reset'; id: string }
   | { type: 'timer.setDuration'; id: string; durationMs: number }
   | { type: 'timer.setMode'; id: string; mode: TimerMode }
+  | { type: 'timer.setOvertime'; id: string; overtime: boolean }
   | { type: 'text.set'; id: string; text: string }
   | { type: 'text.setSize'; id: string; size: TextSize }
   | { type: 'tally.add'; id: string; by: number }
@@ -70,6 +73,7 @@ export function newWidget(kind: WidgetKind, id: string): Widget {
       running: false,
       startedAt: null,
       elapsedMs: 0,
+      overtime: false,
     }
   }
   if (kind === 'tally') return { id, kind: 'tally', label: 'Count', count: 0, goal: null, step: 1 }
@@ -91,19 +95,30 @@ export function elapsedAt(t: TimerWidget, now: number): number {
   return t.elapsedMs + running
 }
 
-/** Milliseconds to show: time left for a countdown (never below 0), time passed for a stopwatch. */
+/**
+ * Milliseconds to show: time passed for a stopwatch, time left for a countdown.
+ * A countdown stops at 0, or with overtime on goes negative by the time past 0.
+ */
 export function displayMs(t: TimerWidget, now: number): number {
   const elapsed = elapsedAt(t, now)
-  return t.mode === 'countdown' ? Math.max(0, t.durationMs - elapsed) : elapsed
+  if (t.mode === 'stopwatch') return elapsed
+  const left = t.durationMs - elapsed
+  return t.overtime ? left : Math.max(0, left)
 }
 
+/** True once a countdown has reached 0, including while it counts overtime. */
 export function isFinished(t: TimerWidget, now: number): boolean {
   return t.mode === 'countdown' && elapsedAt(t, now) >= t.durationMs
 }
 
-/** Formats as M:SS, or H:MM:SS from one hour up. Rounds up so a countdown shows 0:00 only at the end. */
+/**
+ * Formats as M:SS, or H:MM:SS from one hour up, with a leading "-" below zero.
+ * Rounds up so a countdown shows 0:00 only at the end, and -0:01 once a full second past it.
+ */
 export function formatMs(ms: number, roundUp: boolean): string {
-  const total = roundUp ? Math.ceil(ms / 1000) : Math.floor(ms / 1000)
+  const signed = roundUp ? Math.ceil(ms / 1000) : Math.floor(ms / 1000)
+  if (signed < 0) return `-${formatMs(-signed * 1000, false)}`
+  const total = signed
   const h = Math.floor(total / 3600)
   const m = Math.floor((total % 3600) / 60)
   const s = total % 60
@@ -134,15 +149,16 @@ export function reduce(state: State, action: Action, now: number): State {
     case 'timer.start':
       return updateWidget(state, action.id, 'timer', (t) => {
         if (t.running) return t
-        // Starting a finished countdown starts it over.
-        const base = isFinished(t, now) ? { ...t, elapsedMs: 0 } : t
+        // Starting a finished countdown starts it over, unless it counts overtime: then it resumes.
+        const base = isFinished(t, now) && !t.overtime ? { ...t, elapsedMs: 0 } : t
         return { ...base, running: true, startedAt: now }
       })
     case 'timer.pause':
       return updateWidget(state, action.id, 'timer', (t) => {
         if (!t.running) return t
         const settled = settle(t, now)
-        return t.mode === 'countdown'
+        // A countdown without overtime stopped at 0, so it never holds more than its length.
+        return t.mode === 'countdown' && !t.overtime
           ? { ...settled, elapsedMs: Math.min(settled.elapsedMs, t.durationMs) }
           : settled
       })
@@ -158,6 +174,8 @@ export function reduce(state: State, action: Action, now: number): State {
       if (!Number.isFinite(ms) || ms <= 0 || ms > MAX_DURATION_MS) return state
       return updateWidget(state, action.id, 'timer', (t) => ({ ...t, durationMs: ms }))
     }
+    case 'timer.setOvertime':
+      return updateWidget(state, action.id, 'timer', (t) => ({ ...t, overtime: action.overtime }))
     case 'timer.setMode':
       return updateWidget(state, action.id, 'timer', (t) =>
         t.mode === action.mode
@@ -203,7 +221,7 @@ export function reduce(state: State, action: Action, now: number): State {
 }
 
 const ACTION_TYPES = new Set<string>([
-  'timer.start', 'timer.pause', 'timer.reset', 'timer.setDuration', 'timer.setMode',
+  'timer.start', 'timer.pause', 'timer.reset', 'timer.setDuration', 'timer.setMode', 'timer.setOvertime',
   'text.set', 'text.setSize', 'tally.add', 'tally.set', 'tally.setLabel', 'tally.setGoal',
   'tally.setStep', 'widget.add', 'widget.remove', 'widget.move',
 ])
@@ -220,6 +238,8 @@ export function parseAction(value: unknown): Action | null {
       return typeof a.durationMs === 'number' ? (a as Action) : null
     case 'timer.setMode':
       return a.mode === 'countdown' || a.mode === 'stopwatch' ? (a as Action) : null
+    case 'timer.setOvertime':
+      return typeof a.overtime === 'boolean' ? (a as Action) : null
     case 'text.set':
       return typeof a.text === 'string' ? (a as Action) : null
     case 'text.setSize':
