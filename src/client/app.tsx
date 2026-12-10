@@ -1,6 +1,7 @@
 import type { Action, Widget, WidgetKind } from '../shared/state.ts'
 import { mirror } from './mode.ts'
 import { useBoard } from './use-board.ts'
+import { WidgetActions } from './widget-actions.tsx'
 import { GoalLine } from './widgets/goal-line.tsx'
 import { Tally } from './widgets/tally.tsx'
 import { Timer } from './widgets/timer.tsx'
@@ -29,7 +30,6 @@ export default function App() {
   }
 
   const add = (kind: WidgetKind) => send({ type: 'widget.add', kind, id: `${kind}-${crypto.randomUUID().slice(0, 8)}` })
-  const small = 'rounded-lg px-2.5 py-1 text-neutral-400 hover:text-white disabled:opacity-30'
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pb-10 pt-[max(1rem,env(safe-area-inset-top))]">
@@ -49,25 +49,7 @@ export default function App() {
       {state?.widgets.map((w, i) => (
         <section key={w.id} className="rounded-3xl bg-neutral-900 p-4 ring-1 ring-white/5">
           <WidgetView widget={w} clockOffset={clockOffset} send={send} />
-          <div className="mt-3 flex justify-end gap-1 border-t border-white/5 pt-2 text-sm">
-            <button className={small} aria-label="Move up" disabled={i === 0} onClick={() => send({ type: 'widget.move', id: w.id, by: -1 })}>
-              ↑
-            </button>
-            <button
-              className={small}
-              aria-label="Move down"
-              disabled={i === state.widgets.length - 1}
-              onClick={() => send({ type: 'widget.move', id: w.id, by: 1 })}
-            >
-              ↓
-            </button>
-            <button
-              className={`${small} hover:text-rose-400`}
-              onClick={() => confirm(`Remove this ${w.kind}?`) && send({ type: 'widget.remove', id: w.id })}
-            >
-              Remove
-            </button>
-          </div>
+          <WidgetActions widget={w} first={i === 0} last={i === state.widgets.length - 1} send={send} />
         </section>
       ))}
 
