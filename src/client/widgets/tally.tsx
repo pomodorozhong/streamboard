@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ConfirmPrompt } from '../confirm-prompt.tsx'
 import { enterToBlur } from '../enter-to-blur.ts'
 import type { Action, TallyWidget } from '../../shared/state.ts'
 
@@ -123,21 +124,16 @@ export function Tally({ widget: w, mirror, send }: Props) {
         <NumberField label="Out of" value={w.goal === null ? '' : String(w.goal)} placeholder="none" onCommit={commitGoal} />
       </div>
       {confirmingReset ? (
-        <div className="flex items-center gap-2 self-end text-sm">
-          <span className="text-neutral-400">Reset to 0?</span>
-          <button className="rounded-xl bg-neutral-800 px-4 py-2 text-white" onClick={() => setConfirmingReset(false)}>
-            Cancel
-          </button>
-          <button
-            className="rounded-xl bg-rose-500 px-4 py-2 font-semibold text-black"
-            onClick={() => {
-              send({ type: 'tally.set', id: w.id, count: 0 })
-              setConfirmingReset(false)
-            }}
-          >
-            Reset
-          </button>
-        </div>
+        <ConfirmPrompt
+          className="self-end"
+          question="Reset to 0?"
+          confirmLabel="Reset"
+          onCancel={() => setConfirmingReset(false)}
+          onConfirm={() => {
+            send({ type: 'tally.set', id: w.id, count: 0 })
+            setConfirmingReset(false)
+          }}
+        />
       ) : (
         <button
           className="self-end rounded-xl bg-neutral-800 px-4 py-2 text-sm text-white disabled:opacity-30"
