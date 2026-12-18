@@ -2,11 +2,14 @@
 //!   GET  /api/state   current state as JSON
 //!   GET  /api/events  Server-Sent Events, one `data:` line with the full state on every change
 //!   POST /api/action  apply one action (JSON body), answers with the new state
+//!   GET  /api/chat/events  Server-Sent Events for recent chat: a snapshot of the last 50 messages, then one
+//!                          event per new, deleted or cleared message. Separate from the board (see `chat/`).
 //!
 //! It runs on one thread. The state sits behind a `watch` channel: every SSE
 //! stream and the saver wait on it, and a burst of changes is sent and saved
 //! once as the latest state.
 
+mod chat;
 mod state;
 
 use std::convert::Infallible;
@@ -24,12 +27,14 @@ use axum::{Json, Router};
 use serde_json::json;
 use tokio::sync::watch;
 
+use crate::chat::hub::Hub;
 use crate::state::{initial_state, parse_action, State};
 
 #[derive(Clone)]
 struct App {
     tx: Arc<watch::Sender<State>>,
     dist: Arc<PathBuf>,
+    chat: Arc<Hub>,
 }
 
 fn now_ms() -> i64 {
@@ -75,6 +80,28 @@ async fn events(AppState(app): AppState<App>) -> impl IntoResponse {
         Some((Ok::<_, Infallible>(Event::default().data(data)), (rx, false)))
     });
     // A comment line every 20s keeps proxies and OBS from dropping an idle stream.
+    let sse = Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(20)).text("ping"));
+    (no_store(), sse)
+}
+
+async fn chat_events(AppState(app): AppState<App>) -> impl IntoResponse {
+    use tokio::sync::broadcast::error::RecvError;
+    let (snapshot, rx) = app.chat.subscribe();
+    // The first item is the snapshot; after that, one item per event. A listener that falls too far behind
+    // starts again from a fresh snapshot rather than missing messages.
+    let stream = futures_util::stream::unfold((app.chat, rx, Some(snapshot)), |(hub, mut rx, pending)| async move {
+        if let Some(data) = pending {
+            return Some((Ok::<_, Infallible>(Event::default().data(data)), (hub, rx, None)));
+        }
+        match rx.recv().await {
+            Ok(data) => Some((Ok(Event::default().data(&*data)), (hub, rx, None))),
+            Err(RecvError::Lagged(_)) => {
+                let (snapshot, fresh) = hub.subscribe();
+                Some((Ok(Event::default().data(snapshot)), (hub, fresh, None)))
+            }
+            Err(RecvError::Closed) => None,
+        }
+    });
     let sse = Sse::new(stream).keep_alive(KeepAlive::new().interval(Duration::from_secs(20)).text("ping"));
     (no_store(), sse)
 }
@@ -163,12 +190,29 @@ async fn main() {
 
     let (tx, rx) = watch::channel(load(&file));
     tokio::spawn(saver(rx, file));
-    let app = App { tx: Arc::new(tx), dist: Arc::new(root.join("dist")) };
+    let chat = Arc::new(Hub::default());
+    match chat::source_from(std::env::var("CHAT").ok().as_deref()) {
+        Ok(None) => {}
+        Ok(Some(chat::Source::Fake)) => {
+            println!("chat: fake chat, one message every 2500 ms");
+            tokio::spawn(chat::fake::run(chat.clone(), Duration::from_millis(2500)));
+        }
+        Ok(Some(chat::Source::Twitch(channel))) => {
+            println!("chat: twitch #{channel} (anonymous, read-only)");
+            tokio::spawn(chat::twitch::run(chat.clone(), channel));
+        }
+        Err(err) => {
+            eprintln!("{err}");
+            std::process::exit(2);
+        }
+    }
+    let app = App { tx: Arc::new(tx), dist: Arc::new(root.join("dist")), chat };
 
     let router = Router::new()
         .route("/api/state", get(get_state))
         .route("/api/events", get(events))
         .route("/api/action", post(post_action))
+        .route("/api/chat/events", get(chat_events))
         .fallback(static_file)
         .layer(DefaultBodyLimit::max(64 * 1024))
         .with_state(app);
