@@ -15,3 +15,22 @@ html.mirror body {
   overflow: hidden;
   text-shadow: 0 0.04em 0.12em rgb(0 0 0 / 0.6);
 }
+
+/* Recent chat: older lines fade out at the top, and each new line slides in. */
+.chat-view {
+  mask-image: linear-gradient(to bottom, transparent 0, black 3.5em);
+}
+.chat-line {
+  animation: chat-in 220ms ease-out;
+}
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-line {
+    animation: none;
+  }
+}
