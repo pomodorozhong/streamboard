@@ -47,6 +47,15 @@ server-rs/target/release/streamboard
 
 The same `PORT`, `HOST`, and `STATE_FILE` settings apply. The binary finds `dist/` and `data/` from where it was built, so build it inside this checkout.
 
+## Recent chat (spike)
+
+The mirror page can show the last few chat messages under the board. Pick a chat source with the `CHAT` setting when you start either server:
+
+- `CHAT=fake` sends made-up messages (emotes, name colours, long names, Chinese and Japanese text), so you can try the view with no account or network.
+- `CHAT=twitch:<channel>` reads that Twitch channel's chat, logged in anonymously and read-only. It needs no token, but Twitch does not document anonymous login, so it may stop working.
+
+Without `CHAT` there is no chat. Add `&chat=off` to the mirror URL (`/?mirror&chat=off`) to leave chat off one page. Chat is kept in memory only, never in `data/state.json`. The design, and how Twitch and YouTube compare, is in [docs/chat-view.md](docs/chat-view.md).
+
 ## OBS
 
 Add a **Browser** source with URL `http://localhost:4321/?mirror` and the width and height you want (for example 1080 × 1920 for portrait). The mirror page has a transparent background and draws only the widgets, scaled to the source size. It reconnects on its own if the server restarts.
@@ -62,6 +71,7 @@ This runs the server with `--watch` and the Vite dev server on port 5173, which 
 ## How it works
 
 - `src/shared/state.ts` has the state, the actions, and the reducer that applies them. Both the server and the page use it.
-- `src/server/index.ts` serves the built page plus `GET /api/state`, `GET /api/events` (Server-Sent Events with the full state on every change), and `POST /api/action`.
+- `src/server/index.ts` serves the built page plus `GET /api/state`, `GET /api/events` (Server-Sent Events with the full state on every change), `POST /api/action`, and `GET /api/chat/events` (Server-Sent Events for recent chat, separate from the board).
+- `src/shared/chat.ts` has the chat message shape. A chat source is an adapter in `src/server/chat/` (and `server-rs/src/chat/`); the hub there keeps the last 50 messages.
 - A timer is stored as when it started and how much time had already passed, not as a ticking number, so each screen works out the time from its own clock (corrected by the server's clock) and nothing is sent every second.
 - To add a new widget kind, add it to `Widget` and `newWidget` in `src/shared/state.ts`, its actions to the reducer, and a component in `src/client/widgets/`. Make the same change in `server-rs/src/state.rs`, which is a port of that file for the Rust server, and run `cargo test --manifest-path server-rs/Cargo.toml`.

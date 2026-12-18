@@ -1,6 +1,8 @@
 import type { Action, Widget, WidgetKind } from '../shared/state.ts'
-import { mirror } from './mode.ts'
+import { ChatView } from './chat-view.tsx'
+import { mirror, showChat } from './mode.ts'
 import { useBoard } from './use-board.ts'
+import { useChat } from './use-chat.ts'
 import { GoalLine } from './widgets/goal-line.tsx'
 import { Tally } from './widgets/tally.tsx'
 import { Timer } from './widgets/timer.tsx'
@@ -19,11 +21,15 @@ function WidgetView({ widget, clockOffset, send }: { widget: Widget; clockOffset
 export default function App() {
   const { state, connected, clockOffset, send: sendAsync } = useBoard()
   const send = (a: Action) => void sendAsync(a)
+  const chat = useChat(mirror && showChat)
 
   if (mirror) {
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-[4vh] p-[4vh]">
-        {state?.widgets.map((w) => <WidgetView key={w.id} widget={w} clockOffset={clockOffset} send={send} />)}
+      <main className="flex h-dvh flex-col items-center gap-[4vh] p-[4vh]">
+        <div className="flex w-full flex-1 flex-col items-center justify-center gap-[4vh]">
+          {state?.widgets.map((w) => <WidgetView key={w.id} widget={w} clockOffset={clockOffset} send={send} />)}
+        </div>
+        <ChatView messages={chat} />
       </main>
     )
   }
